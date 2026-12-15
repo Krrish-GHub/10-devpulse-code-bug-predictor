@@ -5,32 +5,67 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DevPulse — Neural Code Bug Predictor</title>
   <style>
-    :root { --bg: #0b1120; --card: #111827; --border: #1f2937; --text: #f8fafc; --muted: #94a3b8; --accent: #a78bfa; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    h1 { margin: 0 0 4px; font-size: 1.5rem; }
-    .sub { color: var(--muted); margin-bottom: 18px; }
-    textarea { width: 100%; height: 210px; background: #090e1a; color: #e2e8f0; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-family: ui-monospace, monospace; font-size: 0.86rem; }
-    button { background: var(--accent); color: #1e1b4b; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; margin: 10px 8px 16px 0; }
-    button.ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    :root {
+      color-scheme: dark;
+      --canvas: oklch(0.145 0.008 280);
+      --surface: oklch(0.185 0.010 280);
+      --well: oklch(0.120 0.006 280);
+      --border: oklch(0.295 0.012 280);
+      --border-strong: oklch(0.390 0.014 280);
+      --text: oklch(0.955 0.004 280);
+      --text-muted: oklch(0.735 0.010 280);
+      --accent: oklch(0.690 0.160 285);
+      --accent-ink: oklch(0.145 0.025 285);
+      --ease-press: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--canvas); color: var(--text); padding: 1.5rem; line-height: 1.5; }
+    .wrap { max-width: 60rem; margin: 0 auto; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: var(--text-muted); font-size: 0.9375rem; margin: 0.25rem 0 1.25rem; max-width: 65ch; }
+    label { display: block; color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.375rem; }
+    textarea {
+      width: 100%; min-height: 13rem; background: var(--well); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 0.875rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; line-height: 1.5; resize: vertical;
+    }
+    textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0 1rem; }
+    button {
+      min-height: 44px; padding: 0.5rem 0.9375rem; border-radius: 8px; font-size: 1rem; font-weight: 700;
+      background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 160ms var(--ease-press);
+    }
+    button.ghost { background: var(--surface); color: var(--text); border-color: var(--border); font-weight: 600; }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover { background: color-mix(in srgb, var(--accent), #000 10%); }
+      button.ghost:hover { border-color: var(--border-strong); background: oklch(0.220 0.012 280); }
+    }
+    button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.125rem; }
+    ul { padding-left: 1.25rem; margin: 0; line-height: 1.6; max-width: 65ch; }
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: background-color 140ms ease, border-color 140ms ease; }
+      button:active { transform: none; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>DevPulse — Neural Net Code Bug-Risk Predictor</h1>
-    <div class="sub">Static Complexity Extractor + 2-Layer MLP (ReLU + Sigmoid Backprop from Scratch)</div>
+    <p class="sub">Static complexity extractor and 2-layer MLP (ReLU + Sigmoid backprop from scratch).</p>
+    <label for="code">Source module</label>
     <textarea id="code"></textarea>
-    <div>
+    <div class="btns">
       <button onclick="analyze()">Predict Bug Risk</button>
       <button class="ghost" onclick="loadSample('clean')">Load Clean Module</button>
       <button class="ghost" onclick="loadSample('complex')">Load High-Risk Module</button>
     </div>
     <div class="card">
-      <div id="risk" style="font-size:1.5rem;font-weight:700;margin-bottom:8px;">—</div>
-      <div id="metrics" style="color:#94a3b8;font-size:.88rem;margin-bottom:10px;"></div>
-      <ul id="hotspots" style="padding-left:18px;margin:0;line-height:1.6;"></ul>
+      <div id="risk" style="font-size:1.375rem;font-weight:700;margin-bottom:0.5rem;font-variant-numeric:tabular-nums;" aria-live="polite">—</div>
+      <div id="metrics" style="color:var(--text-muted);font-size:0.875rem;margin-bottom:0.625rem;font-variant-numeric:tabular-nums;"></div>
+      <ul id="hotspots"></ul>
     </div>
   </div>
   <script>
@@ -41,11 +76,15 @@
     function loadSample(k) { document.getElementById('code').value = SAMPLES[k]; analyze(); }
     async function analyze() {
       const code = document.getElementById('code').value;
-      const res = await fetch('/api/analyze', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code }) });
-      const d = await res.json();
-      document.getElementById('risk').textContent = `${d.risk_level} BUG RISK (${(d.bug_probability*100).toFixed(1)}%)`;
-      document.getElementById('metrics').textContent = Object.entries(d.metrics).map(([k,v]) => `${k}: ${v}`).join(' · ');
-      document.getElementById('hotspots').innerHTML = d.hotspots.map(h => `<li>${h}</li>`).join('');
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+        const d = await res.json();
+        document.getElementById('risk').textContent = `${d.risk_level} BUG RISK (${(d.bug_probability * 100).toFixed(1)}%)`;
+        document.getElementById('metrics').textContent = Object.entries(d.metrics).map(([k, v]) => `${k}: ${v}`).join(' · ');
+        document.getElementById('hotspots').innerHTML = d.hotspots.map(h => `<li>${h}</li>`).join('');
+      } catch (err) {
+        document.getElementById('risk').textContent = 'Error analyzing module.';
+      }
     }
     loadSample('complex');
   </script>
